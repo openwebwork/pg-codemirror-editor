@@ -24,7 +24,15 @@ import {
     toggleLineComment,
     toggleBlockCommentByLine
 } from '@codemirror/commands';
-import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxTree } from '@codemirror/language';
+import {
+    bracketMatching,
+    foldGutter,
+    foldKeymap,
+    indentOnInput,
+    indentUnit,
+    LanguageSupport,
+    syntaxTree
+} from '@codemirror/language';
 import { closeBrackets, autocompletion, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import type { SyntaxNode } from '@lezer/common';
@@ -39,6 +47,19 @@ export interface InitializationOptions {
     theme?: string;
     keyMap?: string;
 }
+
+const languages = new Map<string, () => Promise<LanguageSupport>>([
+    ['pg', async () => (await import(/* webpackChunkName: 'pg' */ '@openwebwork/codemirror-lang-pg')).pg()],
+    ['perl', async () => (await import(/* webpackChunkName: 'perl' */ 'codemirror-lang-perl')).perl()],
+    ['html', async () => (await import(/* webpackChunkName: 'html' */ '@codemirror/lang-html')).html()],
+    ['json', async () => (await import(/* webpackChunkName: 'json' */ '@codemirror/lang-json')).json()],
+    ['xml', async () => (await import(/* webpackChunkName: 'xml' */ '@codemirror/lang-xml')).xml()],
+    ['mt-html', async () => (await import(/* webpackChunkName: 'mt' */ 'codemirror-lang-mt')).mt()],
+    [
+        'mt-text',
+        async () => (await import(/* webpackChunkName: 'mt' */ 'codemirror-lang-mt')).mt({ baseLanguage: null })
+    ]
+]);
 
 // FIXME: This is highly inefficient. It scans to the top of the document every time toggleComment is called.
 const inDescriptionBlock = (state: EditorState, currentPos: number) => {
@@ -141,17 +162,6 @@ export class View {
     ];
 
     private currentLanguage = 'pg';
-    private languages = new Map<string, () => Promise<Extension>>([
-        ['pg', async () => (await import(/* webpackChunkName: 'pg' */ '@openwebwork/codemirror-lang-pg')).pg()],
-        ['perl', async () => (await import(/* webpackChunkName: 'perl' */ 'codemirror-lang-perl')).perl()],
-        ['html', async () => (await import(/* webpackChunkName: 'html' */ '@codemirror/lang-html')).html()],
-        ['xml', async () => (await import(/* webpackChunkName: 'xml' */ '@codemirror/lang-xml')).xml()],
-        ['mt-html', async () => (await import(/* webpackChunkName: 'mt' */ 'codemirror-lang-mt')).mt()],
-        [
-            'mt-text',
-            async () => (await import(/* webpackChunkName: 'mt' */ 'codemirror-lang-mt')).mt({ baseLanguage: null })
-        ]
-    ]);
 
     private currentKeyMap = 'Default';
     private keyMaps = new Map<string, Extension | (() => Promise<Extension>)>([
@@ -352,7 +362,7 @@ export class View {
     }
 
     async setLanguage(languageName: string) {
-        const language = this.languages.get(languageName);
+        const language = languages.get(languageName);
         if (language) {
             this.currentLanguage = languageName;
             this.view.dispatch({ effects: this.language.reconfigure(await language()) });
@@ -393,8 +403,11 @@ export class View {
     }
 }
 
-export const runMode = async (source: string, container: HTMLElement) => {
-    const pgLanguage = (await import(/* webpackChunkName: 'pg' */ '@openwebwork/codemirror-lang-pg')).pgLanguage;
+export const runMode = async (source: string, container: HTMLElement, languageName = 'pg') => {
+    const languageSupport = languages.get(languageName);
+    if (!languageSupport) return;
+
+    const language = (await languageSupport()).language;
 
     if (lightHighlightStyle.module) StyleModule.mount(document, lightHighlightStyle.module);
 
@@ -402,7 +415,7 @@ export const runMode = async (source: string, container: HTMLElement) => {
 
     highlightCode(
         source,
-        pgLanguage.parser.parse(source),
+        language.parser.parse(source),
         lightHighlightStyle,
         (text: string, classes: string) => {
             let node: Text | HTMLElement = document.createTextNode(text);

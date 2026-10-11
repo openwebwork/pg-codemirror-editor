@@ -5,10 +5,12 @@ Online Homework Delivery System. However, it also supports editing Perl, HTML, X
 Mojolicious raw text templates since those are needed by webwork2.
 
 The `dist/pg-codemirror-editor.js` can be used via a script tag and sets the global `PGCodeMirrorEditor` object. The
-`PGCodeMirrorEditor.View` class is the only key in the object. It can be used as follows
+`PGCodeMirrorEditor.View` class and the `PGCodeMirrorEditor.runMode` function are the keys in the object. They can be
+used as follows
 
 ```Javascript
 const pgEditor = new PGCodeMirrorEditor.View(codeMirrorElt, { source: sourceCode });
+PGCodeMirrorEditor.runMode(source, htmlElement, language);
 ```
 
 ## `PGCodeMirrorEditor.View` class
@@ -35,7 +37,7 @@ PGCodeMirrorEditor.View(
 
 The options are described below.
 
-- `language`: One of 'pg', 'perl', 'html', 'xml', 'mt-html', or 'mt-text'. (Defaults to 'pg')
+- `language`: One of 'pg', 'perl', 'html', 'json', 'xml', 'mt-html', or 'mt-text'. (Defaults to 'pg')
 - `source`: A string containing the source code to edit. (Defaults to the empty string)
 - `theme`: A string naming one of the following themes. (Defaults to 'Default')
   - 'Default': A modified version of the CodeMirror 6 default theme defined in `src/light-theme.ts`.
@@ -96,6 +98,19 @@ constructor `keymap` option. Note that this method is `async`.
 
 Schedule a layout measurement for the editor. Provide a string `key` that identifies the call. When multiple requests
 with the same key are scheduled, only the last one will actually be run.
+
+## `PGCodeMirrorEditor.runMode` function
+
+The syntax for usage of the `PGCodeMirrorEditor.runMode` is
+
+```Javascript
+PGCodeMirrorEditor.runMode(source: string, htmlElement: HTMLElement, language = 'pg');
+```
+
+Applies syntax highlighting to the provided `source` and inserts the result into the `htmlElement` container. Syntax
+highlighting for the language specified by `language` is used which defaults to `'pg'` if the argument is not specified.
+The allowed languages are the same as those that can be given for the `language` option for the
+`PGCodeMirrorEditor.View`.
 
 ## Development Testing
 
